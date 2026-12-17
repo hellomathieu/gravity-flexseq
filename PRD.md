@@ -208,7 +208,7 @@ A side gain, since the acceleration of the encoder disappeared: **180 detents** 
 
 **A decision of the owner.** It supersedes point 4 above. It sets nothing aside for good, and the paragraph on the reserved room says at what price each one comes back.
 
-**What is SET ASIDE, and leaves the specification:** **SWING** · the **GATE** mode. To bring either one back is a **new product decision**, and it comes to this section.
+⚠️ **SUPERSEDED IN PART on 2026-11-21: SWING returns, see §6.3.2. `GATE` stays set aside.** **What is SET ASIDE, and leaves the specification:** **SWING** · the **GATE** mode. To bring either one back is a **new product decision**, and it comes to this section.
 
 **What is DEFERRED, and stays a requirement:** the **mute** per channel. ⚠️ **The difference is not one of wording.** The mute stays in the specification and point 5 above stays exact: `SHIFT` + `PLAY` mutes the channel. Only its delivery waits, and it waits for a lot and not for a decision. Its cost stays owed in the budget: **to defer saves nothing, it only moves the moment of the spend.**
 
@@ -236,7 +236,7 @@ byte 6   skip chance     0 to 9             4 bits free
 
 ⚠️ **No lot may take these bits for another purpose without amending this paragraph.** They are a shared and finite resource, and nothing else reserves them. A lot that consumes them in passing makes the three features below cost a change of format.
 
-- **The mute takes ONE bit of byte 4**, and that bit is **reserved for it**. Its delivery costs no growth of the record, no change of version, and no return to the defaults. It costs what it would cost today. Being deferred and not set aside, it needs **no decision** to be built: a lot suffices;
+- ⚠️ **AMENDED on 2026-11-21 by §6.3.2: the swing takes the six free bits of byte 4, and the bit of the mute moves to bit 7 of byte 3.** **The mute takes ONE bit of byte 4**, and that bit is **reserved for it**. Its delivery costs no growth of the record, no change of version, and no return to the defaults. It costs what it would cost today. Being deferred and not set aside, it needs **no decision** to be built: a lot suffices;
 - **SWING and GATE do not both fit at full resolution.** SWING asks for a value from 0 to 49 %, so six bits, and GATE asks for a length of gate. The mode value of GATE is free — two bits already hold 0 to 3. ⚠️ **The packing is NOT decided**, and this amendment does not decide it. Two routes exist, and the lot that brings them back chooses: **lower the resolution** so that the values fit the free bits · or **grow the record by one byte per channel**, which takes the image from 588 to 594 bytes and **changes the version**.
 
 ⚠️ **A change of version returns the user state to the defaults, as long as no migration exists.** The project has written none: the move from version 2 to version 3 refuses a valid old image and takes the defaults (§11.1). For someone who uses the module, that means the patterns and the settings written inside FlexSeq are lost at the update. To write a migration is possible, and it is a lot of its own.
@@ -588,6 +588,36 @@ It is the same rule as the ratchet of an inactive step: **dormant, and never los
 > **An edit while the transport plays — KEPT (confirmed 2026-08-20).** `refreshTiming()` reads the ratchet of the current step again after a change of the content. Without it the edit would take effect only on the next pass. The project questioned the ability to edit while the transport plays, and then **kept** it: the original Sitka firmware implements it in **two** ways, a toggle of the step under the cursor, and the RECORDING mode (§5.5). To remove it would therefore be a regression against the reference. `refreshTiming()` also applies an edit made while stopped, before a restart.
 > **Verified on a real playback** (the simulator, 240 BPM, SUBDIV `/1`): normal steps **250 ms** · a **▲ triplet step: 511 ms**, which is exactly 2 units.
 ---
+### 6.3.2 SWING — a parameter of the channel, DECIDED on 2026-11-21
+
+✅ **SWING RETURNS TO THE SPECIFICATION — decided by the owner on 2026-11-21.** The amendment of 2026-09-07 in §5.0 set it aside for the Flash budget, and it said that its return is a new product decision. This section is that decision. `GATE` stays set aside.
+
+**The rule.** `SWING` delays the steps of **odd index** of a channel in `SEQ`: the second, the fourth, the sixth step, and so on. The value is a percentage of the duration of one step, from **0 % to 49 %**, in steps of 1 %. At 0 % the channel plays as before.
+
+- **The parameter belongs to the channel**, as `LENGTH` and `SUBDIV` do. Two channels that play the same pattern can have two different values.
+- **The duration of the step does not change.** The trigger moves inside its step, and the pattern keeps its length. The channel therefore stays aligned with the other channels.
+- **The swing adds no trigger and removes none.**
+- **Only a step with no step type is delayed.** A step that holds an off-beat, a ratchet, a triplet or a pause plays as §6.3 says.
+- **The index is the index of the step in the pattern**, so the phase of the channel. A `STEP` routing of the CV (§10.2) changes the step that the channel reads, and it does not change which steps are delayed.
+- **`CLOCK` and `RAND` ignore the swing.** The value survives a change of mode.
+- **A new value applies at the next step boundary.**
+
+**The resolution is the resolution of the step.** The delay is `floor(ticksPerStep × swing × 656 / 65536)` ticks. From `x24` to `x1` that equals `floor(ticksPerStep × swing / 100)` for every value from 0 to 49. On the slower rates the delay is longer by one tick at most up to `/16`, and by six ticks at most at `/128`: the difference never exceeds 0.53 % of the step. All the 1250 pairs of a rate and a value were computed on 2026-11-21. A step of `x4` lasts 24 ticks, so the delay moves in steps of about 4 %: 30 % and 32 % give the same 7 ticks. At `x24` a step lasts 4 ticks, so a value below 25 % gives no delay, and the step stays on the beat. The screen shows the value that is set, and not the delay that is played.
+
+**The triplet swing is exact.** At `x4`, 34 % gives 8 ticks, so one third of the step. At `x1`, 34 % gives 32 ticks, so one third of the step again.
+
+⚠️ **The multiplication replaces a division, and that is a measurement.** A division by 100 brought the cost of the lot to about 600 bytes, above the Flash guard. The multiplication by 656 and the shift by 16 bits cost no division.
+
+**The interface.** The `CONFIG` page of a channel in `SEQ` takes a fourth line, `SWING:`, under `MOD:`, at the baseline 41. The value shows as a percentage, `0%` to `49%`. The field stops at both ends. `SHIFT` plus a turn changes it and does not open it.
+
+**The storage.** The swing takes the **six free bits of byte 4** of the channel record, above the two bits of the mode: `byte 4 = mode + 4 × swing`. The format does not move and no version changes. An image written before this lot holds zero in those bits, so it reads back with a swing of 0 %. A stored byte whose mode exceeds 2 or whose swing exceeds 49 is refused whole, and the channel keeps its defaults. A factory reset returns the swing to 0 %.
+
+⚠️ **THIS AMENDS THE RESERVATION OF §5.0.** The amendment of 2026-09-07 reserved one bit of byte 4 for the mute, and it forbade any lot to take those bits without an amendment. The swing takes the six bits. **The bit of the mute moves to bit 7 of byte 3**, the measure separation, which keeps five free bits. The mute is set aside since 2026-09-14, so nothing reads that bit today.
+
+Measured cost: Flash **+392 B** (29984 to 30376), RAM **+2 B** (1568 to 1570). The estimate of 2026-09-07 was 150 to 300 bytes. ⚠️ **36 bytes stay before the guard at 99 %**, and 344 before the physical limit. **The diagnostic firmware `env:encoderprobe` no longer links**, and the owner accepted that on 2026-11-21.
+
+Proofs: the panel of `env:mainscreen` built with `-DFLEXSEQ_DEMO_MOD=1`, whose demo holds a swing of 33 %, reads **1069** pixels, equal to the mirror row by row.
+
 ## 7. Temporal model — `masterPhase`
 > **Validated decisions**, and they were "to validate":
 - **Unit:** a monotonic counter of **ticks at 96 PPQN**, the internal resolution of libGravity, and the historical SUBDIV values are exact there. The 1/16 is **not** frozen: each channel divides by its own `ticksPerStep`.
