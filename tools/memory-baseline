@@ -1,6 +1,6 @@
 # Empreinte de reference du firmware de production (env:nanoatmega328).
 # Mise a jour deliberee : ./tools/run-build-memory.sh --accept
-date=2026-11-11T17:46:56Z
-commit=ad44584
-ram=1568
-flash=29984
+date=2026-12-17T11:27:12Z
+commit=ce333a8
+ram=1570
+flash=30376
