@@ -85,6 +85,8 @@ export enum ChannelMode {
 
 export const CHANNEL_MODE_COUNT = 3;
 
+export const MAX_SWING = 49;
+
 /** Defaut d'usine de l'original : les six channels sont en CLOCK. */
 export const DEFAULT_CHANNEL_MODE = ChannelMode.CLOCK;
 
@@ -98,6 +100,10 @@ export const MAX_OFFSET = 255;
 export function subOnsetTick(stepTicks: number, triggers: number, k: number): number {
   if (triggers <= 1) return stepTicks;
   return Math.floor((stepTicks * k) / triggers);
+}
+
+export function swingTick(ticksPerStep: number, swing: number): number {
+  return Math.floor((ticksPerStep * swing * 656) / 65536);
 }
 
 /** Chance de SAUT d'un step en dixiemes : 0 jamais, 10 toujours. */
@@ -114,6 +120,8 @@ interface ChannelState {
   mode: ChannelMode;
   offset: number;
   skipChance: number;
+  swing: number;
+  swung: boolean;
   /** Timing du step COURANT, recalcule a chaque frontiere (pas de division en boucle). */
   stepTicks: number; // ticksPerStep x span
   triggers: number; // declenchements dans ce step
@@ -154,6 +162,8 @@ export class SequencerEngine {
       mode: DEFAULT_CHANNEL_MODE,
       offset: 0,
       skipChance: 0,
+      swing: 0,
+      swung: false,
       stepTicks: subdivToTicks(DEFAULT_SUBDIV),
       triggers: 1,
       subOnset: 0,
@@ -190,8 +200,10 @@ export class SequencerEngine {
 
     if (!ratchetFitsStep(code, c.ticksPerStep)) triggers = 1;
 
+    c.swung = c.mode === ChannelMode.SEQ && code === RATCHET_NONE && (c.localStep & 1) !== 0 && c.swing !== 0;
+    if (c.swung) triggers = 2;
     c.triggers = triggers;
-    c.offbeat = ratchetSkipsStepOnset(code) && (triggers > 1 || ratchetIsPause(code));
+    c.offbeat = c.swung || (ratchetSkipsStepOnset(code) && (triggers > 1 || ratchetIsPause(code)));
     if (resetSubOnset) {
       c.subOnset = 0;
     } else if (c.subOnset >= c.triggers) {
@@ -351,7 +363,7 @@ export class SequencerEngine {
           }
         } else if (
           c.subOnset + 1 < c.triggers &&
-          c.acc >= subOnsetTick(c.stepTicks, c.triggers, c.subOnset + 1)
+          c.acc >= (c.swung ? swingTick(c.ticksPerStep, c.swing) : subOnsetTick(c.stepTicks, c.triggers, c.subOnset + 1))
         ) {
           c.subOnset += 1;
           this.onsets[ch] = (this.onsets[ch] ?? 0) + 1;
@@ -635,6 +647,29 @@ export class SequencerEngine {
     c.offset = Math.min(offset, MAX_OFFSET);
     this.clampOffset(c);
     return true;
+  }
+
+  getSwing(channel: number): number {
+    return this.channel(channel)?.swing ?? 0;
+  }
+
+  setSwing(channel: number, percent: number): void {
+    const c = this.channel(channel);
+    if (c) c.swing = percent > MAX_SWING ? MAX_SWING : percent;
+  }
+
+  modeByte(channel: number): number {
+    const c = this.channel(channel);
+    return c ? c.mode | (c.swing << 2) : 0;
+  }
+
+  setModeByte(channel: number, value: number): void {
+    const c = this.channel(channel);
+    if (!c) return;
+    if ((value & 3) < CHANNEL_MODE_COUNT && value >> 2 <= MAX_SWING) {
+      c.mode = (value & 3) as ChannelMode;
+      c.swing = value >> 2;
+    }
   }
 
   getSkipChance(channel: number): number {

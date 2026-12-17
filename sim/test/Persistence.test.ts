@@ -1031,3 +1031,50 @@ describe("Persistence — the version 4 scan and boot", () => {
     expect(loaded.engine.getEffectiveLength(0)).toBe(16);
   });
 });
+
+describe("Persistence — the swing in the mode byte", () => {
+  it("travels in the six free bits of the mode byte", () => {
+    const eeprom = new FakeEeprom();
+    const saved = rigV4();
+    saved.engine.setChannelMode(0, ChannelMode.SEQ);
+    saved.engine.setSwing(0, 33);
+    saved.engine.setChannelMode(1, ChannelMode.RANDOM);
+    saved.scheduler.markDirty(0);
+    finishWriteV4(saved, eeprom, QUIET_MS);
+    expect(eeprom.cell[757]).toBe(134);
+    expect(eeprom.cell[757 + 9]).toBe(1);
+
+    const loaded = rigV4();
+    expect(loaded.scheduler.load(eeprom, loaded.image)).toBe(true);
+    expect(loaded.engine.getChannelMode(0)).toBe(ChannelMode.SEQ);
+    expect(loaded.engine.getSwing(0)).toBe(33);
+    expect(loaded.engine.getChannelMode(1)).toBe(ChannelMode.RANDOM);
+    expect(loaded.engine.getSwing(1)).toBe(0);
+  });
+
+  it("refuses a stored swing above 49 with its mode", () => {
+    const eeprom = new FakeEeprom();
+    const saved = rigV4();
+    saved.engine.setChannelMode(1, ChannelMode.SEQ);
+    saved.engine.setSwing(1, 12);
+    saved.scheduler.markDirty(0);
+    finishWriteV4(saved, eeprom, QUIET_MS);
+    eeprom.cell[757] = (50 << 2) | 2;
+
+    const loaded = rigV4();
+    loaded.scheduler.load(eeprom, loaded.image);
+    expect(loaded.engine.getSwing(0)).toBe(0);
+    expect(loaded.engine.getChannelMode(0)).toBe(DEFAULT_CHANNEL_MODE);
+    expect(loaded.engine.getSwing(1)).toBe(12);
+    expect(loaded.engine.getChannelMode(1)).toBe(ChannelMode.SEQ);
+  });
+
+  it("a factory reset clears the swing", () => {
+    const r = rigV4();
+    r.engine.setChannelMode(2, ChannelMode.SEQ);
+    r.engine.setSwing(2, 40);
+    r.image.resetToDefaults();
+    expect(r.engine.getSwing(2)).toBe(0);
+    expect(r.engine.getChannelMode(2)).toBe(DEFAULT_CHANNEL_MODE);
+  });
+});

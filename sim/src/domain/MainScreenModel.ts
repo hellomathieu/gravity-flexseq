@@ -29,6 +29,7 @@ export interface MainScreenModel {
   mode: ChannelMode;
   offset: number;
   skipChance: number;
+  swing: number;
   stepTicks: number;
   mainParameter: MainParameter;
 
@@ -73,6 +74,7 @@ export function mainScreenModelOf(ui: UiController, engine: SequencerEngine): Ma
     mode: DEFAULT_CHANNEL_MODE,
     offset: 0,
     skipChance: 0,
+    swing: 0,
     stepTicks: 0,
     mainParameter: parameterOf(ui.mainField),
     cv1Target: CvDestination.NONE,
@@ -94,6 +96,7 @@ export function mainScreenModelOf(ui: UiController, engine: SequencerEngine): Ma
     model.mode = engine.getChannelMode(channel);
     model.offset = engine.getOffset(channel);
     model.skipChance = engine.getSkipChance(channel);
+    model.swing = engine.getSwing(channel);
     model.stepTicks = engine.currentStepTicks(channel);
     model.cv1Target = engine.getCvDestination(channel, CV_SOURCE_1);
     model.cv2Target = engine.getCvDestination(channel, CV_SOURCE_2);

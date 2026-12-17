@@ -189,7 +189,8 @@ UiController::Field UiController::fieldAt(uint8_t index) const {
         switch (index) {
             case CONFIG_FIELD_INDEX_LENGTH: return FIELD_LENGTH;
             case CONFIG_FIELD_INDEX_SUBDIV: return FIELD_SUBDIV;
-            default: return FIELD_MOD;
+            case CONFIG_FIELD_INDEX_MOD: return FIELD_MOD;
+            default: return FIELD_SWING;
         }
     }
     if (isLegacyModeTab()) {
@@ -552,6 +553,10 @@ void UiController::adjustFieldValue(Field target, int8_t raw) {
             engine_.setOffset(ch, static_cast<uint16_t>(candidate < 0 ? 0 : candidate));
             break;
         }
+        case FIELD_SWING:
+            engine_.setSwing(ch, clampIndex(engine_.getSwing(ch), delta,
+                static_cast<uint8_t>(SequencerEngine::MAX_SWING + 1)));
+            break;
         case FIELD_SKIP_CHANCE:
             engine_.setSkipChance(ch, clampIndex(
                 engine_.getSkipChance(ch), delta,

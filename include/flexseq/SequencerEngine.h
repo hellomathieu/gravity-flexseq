@@ -90,6 +90,11 @@ public:
 
     uint8_t getSkipChance(uint8_t channel) const;
     bool setSkipChance(uint8_t channel, uint8_t tenths);
+    static constexpr uint8_t MAX_SWING = 49;
+    uint8_t getSwing(uint8_t channel) const;
+    uint8_t modeByte(uint8_t channel) const { return channels_[channel].mode; }
+    void setModeByte(uint8_t channel, uint8_t value);
+    void setSwing(uint8_t channel, uint8_t percent);
 
     // Per-channel measure separation: a bar every N steps, N in {0, 2, 3, 4, 6}
     // (0 = none). GRAPHICAL ONLY — never affects timing. -1 if channel invalid.
@@ -169,6 +174,7 @@ private:
 
     bool validChannel(uint8_t channel) const { return channel < CHANNEL_COUNT; }
     bool stepEntryHasOnset(uint8_t channel) const;
+    static uint16_t swingTick(const ChannelState& c);
 
     int8_t cvZoneSum(uint8_t channel, uint8_t destination) const;
 
@@ -197,6 +203,7 @@ private:
     uint8_t stepped_; // bitmask: channels that crossed a step in the last advance()
     uint8_t armed_;
     uint8_t offbeat_;
+    uint8_t swung_;
     uint8_t onsets_[CHANNEL_COUNT];
     int16_t cvInput_[CV_SOURCE_COUNT];
     ChannelState channels_[CHANNEL_COUNT];

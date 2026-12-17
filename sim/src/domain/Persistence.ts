@@ -194,7 +194,7 @@ function channelRecordByte(engine: SequencerEngine, channel: number, offset: num
       return bar < 0 ? 0 : bar;
     }
     case 4:
-      return engine.getChannelMode(channel);
+      return engine.modeByte(channel);
     case 5:
       return engine.getOffset(channel) & 0xff;
     case 6:
@@ -228,7 +228,7 @@ function applyChannelRecordByte(
       engine.setBarLength(channel, value);
       break;
     case 4:
-      engine.setChannelMode(channel, value as ChannelMode);
+      engine.setModeByte(channel, value);
       break;
     case 5:
       engine.setOffset(channel, value);
@@ -514,7 +514,7 @@ export class PersistentImageV4 implements ScannedImage {
       this.engine.setBaseLength(channel, DEFAULT_LENGTH);
       this.engine.setSubdiv(channel, DEFAULT_SUBDIV);
       this.engine.setBarLength(channel, DEFAULT_BAR_LENGTH);
-      this.engine.setChannelMode(channel, DEFAULT_CHANNEL_MODE);
+      this.engine.setModeByte(channel, DEFAULT_CHANNEL_MODE);
       this.engine.setOffset(channel, 0);
       this.engine.setSkipChance(channel, 0);
       this.engine.setCvDestination(channel, CV_SOURCE_1, CvDestination.NONE);

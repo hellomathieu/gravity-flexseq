@@ -49,6 +49,7 @@ public:
         FIELD_ROTATE_SCREEN,
         FIELD_REVERSE_ENCODER,
         FIELD_FACTORY_RESET,
+        FIELD_SWING,
     };
 
     enum SettingsAction : uint8_t {
@@ -69,7 +70,7 @@ public:
     static constexpr uint8_t CLOCK_TAB_FIELDS_MIDI = 1;
     static constexpr uint8_t CHANNEL_TAB_FIELDS = 3;
     static constexpr uint8_t SEQ_CHANNEL_TAB_FIELDS = 4;
-    static constexpr uint8_t CONFIG_PAGE_FIELDS = 3;
+    static constexpr uint8_t CONFIG_PAGE_FIELDS = 4;
     static constexpr uint8_t SETTINGS_TAB_FIELDS = 4;
 
     // PRD 5.0 amendement 1quater : la grande valeur reprend la PREMIERE

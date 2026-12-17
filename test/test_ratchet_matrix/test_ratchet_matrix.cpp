@@ -689,6 +689,115 @@ void test_a_half_pause_lasts_half_a_step_at_every_subdiv() {
     }
 }
 
+static Rig swingRig(int16_t subdiv, uint8_t swing) {
+    Rig r;
+    r.useSubdiv(subdiv);
+    for (uint8_t i = 0; i < 4; ++i) r.pattern()->writeStep(i, true);
+    r.engine.setBaseLength(0, 4);
+    r.engine.setSwing(0, swing);
+    return r;
+}
+
+void test_the_swing_is_off_by_default_and_stops_at_forty_nine() {
+    Rig r;
+    TEST_ASSERT_EQUAL_UINT8(49, flexseq::SequencerEngine::MAX_SWING);
+    TEST_ASSERT_EQUAL_UINT8(0, r.engine.getSwing(0));
+    r.engine.setSwing(0, 33);
+    TEST_ASSERT_EQUAL_UINT8(33, r.engine.getSwing(0));
+    TEST_ASSERT_EQUAL_UINT8_MESSAGE(0, r.engine.getSwing(1), "le swing appartient au canal");
+    r.engine.setSwing(0, 60);
+    TEST_ASSERT_EQUAL_UINT8_MESSAGE(49, r.engine.getSwing(0), "une valeur trop grande s arrete a 49");
+    TEST_ASSERT_EQUAL_UINT8(0, r.engine.getSwing(6));
+}
+
+void test_the_swing_delays_the_odd_steps_by_its_percentage() {
+    Rig r = swingRig(1, 25);
+    uint16_t at[8];
+    const uint8_t count = onsetTicks(r, 4 * 96 - 1, at, 8);
+    TEST_ASSERT_EQUAL_UINT8_MESSAGE(4, count, "le swing n ajoute et ne retire aucun trigger");
+    TEST_ASSERT_EQUAL_UINT16(1, at[0]);
+    TEST_ASSERT_EQUAL_UINT16_MESSAGE(120, at[1], "le deuxieme pas arrive 24 ticks apres le temps");
+    TEST_ASSERT_EQUAL_UINT16_MESSAGE(192, at[2], "le troisieme pas reste sur le temps");
+    TEST_ASSERT_EQUAL_UINT16(312, at[3]);
+}
+
+void test_a_swing_of_thirty_four_gives_the_exact_third_at_a_sixteenth() {
+    Rig r = swingRig(-4, 34);
+    uint16_t at[8];
+    const uint8_t count = onsetTicks(r, 4 * 24 - 1, at, 8);
+    TEST_ASSERT_EQUAL_UINT8(4, count);
+    TEST_ASSERT_EQUAL_UINT16_MESSAGE(32, at[1], "24 ticks plus 8 : le tiers exact du pas");
+    TEST_ASSERT_EQUAL_UINT16(48, at[2]);
+    TEST_ASSERT_EQUAL_UINT16(80, at[3]);
+}
+
+void test_the_swing_delay_is_the_same_number_of_ticks_in_both_languages() {
+    Rig slow = swingRig(2, 38);
+    uint16_t at[8];
+    onsetTicks(slow, 2 * 192 - 1, at, 8);
+    TEST_ASSERT_EQUAL_UINT16_MESSAGE(192 + 73, at[1],
+        "a /2, 38 % donne 73 ticks : un de plus que la division exacte, 72");
+    Rig beat = swingRig(1, 49);
+    onsetTicks(beat, 2 * 96 - 1, at, 8);
+    TEST_ASSERT_EQUAL_UINT16_MESSAGE(96 + 47, at[1], "a x1, 49 % donne 47 ticks");
+}
+
+void test_the_swing_keeps_the_duration_of_the_step_and_one_trigger() {
+    Rig r = swingRig(1, 40);
+    r.engine.start();
+    r.engine.advance(96);
+    TEST_ASSERT_EQUAL_UINT16(96, r.engine.currentStepTicks(0));
+    TEST_ASSERT_EQUAL_UINT8(1, r.engine.currentStepTriggers(0));
+}
+
+void test_the_swing_leaves_a_step_that_has_a_step_type() {
+    Rig r = swingRig(1, 25);
+    r.pattern()->setRatchet(1, flexseq::RATCHET_2);
+    uint16_t at[8];
+    const uint8_t count = onsetTicks(r, 2 * 96 - 1, at, 8);
+    TEST_ASSERT_EQUAL_UINT8(3, count);
+    TEST_ASSERT_EQUAL_UINT16_MESSAGE(96, at[1], "un pas en ratchet reste sur le temps");
+    TEST_ASSERT_EQUAL_UINT16(144, at[2]);
+}
+
+void test_the_swing_is_ignored_outside_seq_and_survives_a_change_of_mode() {
+    Rig r = swingRig(1, 25);
+    r.engine.setChannelMode(0, flexseq::MODE_CLOCK);
+    TEST_ASSERT_EQUAL_UINT8(flexseq::MODE_CLOCK, r.engine.getChannelMode(0));
+    TEST_ASSERT_EQUAL_UINT8_MESSAGE(25, r.engine.getSwing(0), "le mode ne touche pas au swing");
+    uint16_t at[8];
+    onsetTicks(r, 2 * 96, at, 8);
+    TEST_ASSERT_EQUAL_UINT16_MESSAGE(96, at[1], "une horloge ne swingue pas");
+    r.engine.setChannelMode(0, flexseq::MODE_RANDOM);
+    const uint8_t random = onsetTicks(r, 2 * 96, at, 8);
+    TEST_ASSERT_EQUAL_UINT8(3, random);
+    TEST_ASSERT_EQUAL_UINT16_MESSAGE(96, at[1], "un canal aleatoire ne swingue pas");
+    r.engine.setChannelMode(0, flexseq::MODE_SEQ);
+    TEST_ASSERT_EQUAL_UINT8(flexseq::MODE_SEQ, r.engine.getChannelMode(0));
+    TEST_ASSERT_EQUAL_UINT8(25, r.engine.getSwing(0));
+    r.engine.setSwing(0, 49);
+    TEST_ASSERT_EQUAL_UINT8_MESSAGE(flexseq::MODE_SEQ, r.engine.getChannelMode(0),
+        "le swing ne touche pas au mode");
+}
+
+void test_an_inactive_odd_step_stays_silent_under_swing() {
+    Rig r = swingRig(1, 25);
+    r.pattern()->writeStep(1, false);
+    uint16_t at[8];
+    const uint8_t count = onsetTicks(r, 3 * 96 - 1, at, 8);
+    TEST_ASSERT_EQUAL_UINT8(2, count);
+    TEST_ASSERT_EQUAL_UINT16(1, at[0]);
+    TEST_ASSERT_EQUAL_UINT16(192, at[1]);
+}
+
+void test_the_swing_loses_no_trigger_at_the_fastest_rate() {
+    Rig r = swingRig(-24, 10);
+    uint16_t at[8];
+    const uint8_t count = onsetTicks(r, 4 * 4 - 1, at, 8);
+    TEST_ASSERT_EQUAL_UINT8_MESSAGE(4, count, "10 % de 4 ticks vaut 0 tick : le pas reste sur le temps");
+    TEST_ASSERT_EQUAL_UINT16(4, at[1]);
+}
+
 void test_a_pause_stops_at_five_units_at_the_slowest_rate() {
     const uint16_t expected[7] = {24576, 36864, 49152, 61440, 61440, 61440, 61440};
     for (uint8_t k = 0; k < 7; ++k) {
@@ -805,6 +914,15 @@ int main() {
     RUN_TEST(test_a_half_pause_is_silent_and_brings_the_next_step_half_a_unit_early);
     RUN_TEST(test_a_half_pause_lasts_half_a_step_at_every_subdiv);
     RUN_TEST(test_a_pause_stops_at_five_units_at_the_slowest_rate);
+    RUN_TEST(test_the_swing_is_off_by_default_and_stops_at_forty_nine);
+    RUN_TEST(test_the_swing_delays_the_odd_steps_by_its_percentage);
+    RUN_TEST(test_a_swing_of_thirty_four_gives_the_exact_third_at_a_sixteenth);
+    RUN_TEST(test_the_swing_delay_is_the_same_number_of_ticks_in_both_languages);
+    RUN_TEST(test_the_swing_keeps_the_duration_of_the_step_and_one_trigger);
+    RUN_TEST(test_the_swing_leaves_a_step_that_has_a_step_type);
+    RUN_TEST(test_the_swing_is_ignored_outside_seq_and_survives_a_change_of_mode);
+    RUN_TEST(test_an_inactive_odd_step_stays_silent_under_swing);
+    RUN_TEST(test_the_swing_loses_no_trigger_at_the_fastest_rate);
     RUN_TEST(test_a_pause_step_is_silent_and_delays_the_next_step);
     RUN_TEST(test_a_pause_on_the_first_step_keeps_the_start_silent_and_lengthens_the_pattern);
     RUN_TEST(test_a_pause_lasts_its_units_and_emits_nothing_at_every_subdiv);

@@ -71,6 +71,7 @@ export const LBL_PPQN = "PPQN:";
 export const LBL_OFFSET = "OFFSET:";
 export const LBL_SUBDIV_FIELD = "SUBDIV:";
 export const LBL_MOD = "MOD:";
+export const LBL_SWING = "SWING:";
 export const LBL_EDIT = "EDIT";
 export const LBL_CONFIG = "CONFIG";
 export const LBL_OFF = "OFF";
@@ -235,6 +236,7 @@ function modeText(mode: ChannelMode): string {
 export function configLine(model: MainScreenModel, index: number): [string, string] {
   if (index === 0) return [LBL_LENGTH, String(model.length)];
   if (index === 1) return [LBL_SUBDIV_FIELD, subdivLabel(model.subdiv)];
+  if (index === 3) return [LBL_SWING, `${model.swing}%`];
   return [LBL_MOD, modText(model)];
 }
 
@@ -322,7 +324,7 @@ function drawLegacyChannel(ink: Ink, model: MainScreenModel): void {
     }
   }
 
-  for (let line = 0; line < 3; ++line) {
+  for (let line = 0; line < (model.configPage ? 4 : 3); ++line) {
     const base = LINE_0_BASELINE_Y + line * LINE_SPACING_Y;
     const entry = legacyLine(model, line);
     if (entry === null) continue;

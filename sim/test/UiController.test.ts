@@ -996,20 +996,50 @@ describe("UiController — les trois modes et leurs champs", () => {
     expect(ui.fieldAt(SEQ_FIELD_INDEX_CONFIG)).toBe(UiField.Config);
   });
 
-  it("la page CONFIG porte LENGTH, SUBDIV et MOD", () => {
+  it("la page CONFIG porte LENGTH, SUBDIV, MOD et SWING", () => {
     const { ui } = modeRig(ChannelMode.SEQ);
     // ⚠️ On tourne JUSQU AU champ, jamais d un nombre de crans fixe : une
     // position ajoutee a l onglet casserait le compte, et c est arrive.
     while (ui.field !== UiField.Config) ui.handle(UiEvent.Rotate, 1);
     ui.handle(UiEvent.Press);
     expect(ui.isOnConfigPage).toBe(true);
-    expect(ui.fieldCount).toBe(3);
+    expect(ui.fieldCount).toBe(4);
+    expect(ui.fieldAt(3)).toBe(UiField.Swing);
     expect(CONFIG_FIELD_INDEX_LENGTH).toBe(0);
     expect(CONFIG_FIELD_INDEX_SUBDIV).toBe(1);
     expect(ui.fieldAt(CONFIG_FIELD_INDEX_LENGTH)).toBe(UiField.Length);
     expect(ui.fieldAt(CONFIG_FIELD_INDEX_SUBDIV)).toBe(UiField.Subdiv);
     expect(ui.fieldAt(2)).toBe(UiField.Mod);
     expect(ui.field).toBe(UiField.Length);
+  });
+
+  it("une rotation de SWING avance d un pour cent et s arrete aux deux bouts", () => {
+    const { ui, engine } = modeRig(ChannelMode.SEQ);
+    while (ui.field !== UiField.Config) ui.handle(UiEvent.Rotate, 1);
+    ui.handle(UiEvent.Press);
+    for (let i = 0; i < 3; ++i) ui.handle(UiEvent.Rotate, 1);
+    expect(ui.field as UiField).toBe(UiField.Swing);
+    ui.handle(UiEvent.Press);
+    ui.handle(UiEvent.Rotate, -1);
+    expect(engine.getSwing(0), "la liste s arrete a 0").toBe(0);
+    ui.handle(UiEvent.Rotate, 1);
+    expect(engine.getSwing(0)).toBe(1);
+    ui.handle(UiEvent.Rotate, 3);
+    expect(engine.getSwing(0), "l acceleration est annulee").toBe(2);
+    for (let i = 0; i < 60; ++i) ui.handle(UiEvent.Rotate, 1);
+    expect(engine.getSwing(0), "et a 49").toBe(49);
+    expect(engine.getChannelMode(0)).toBe(ChannelMode.SEQ);
+  });
+
+  it("le champ SWING appartient au canal de l onglet", () => {
+    const { ui, engine } = modeRig(ChannelMode.SEQ);
+    while (ui.field !== UiField.Config) ui.handle(UiEvent.Rotate, 1);
+    ui.handle(UiEvent.Press);
+    for (let i = 0; i < 3; ++i) ui.handle(UiEvent.Rotate, 1);
+    expect(ui.field as UiField).toBe(UiField.Swing);
+    ui.handle(UiEvent.ShiftRotate, 1);
+    expect(engine.getSwing(0)).toBe(1);
+    expect(engine.getSwing(1)).toBe(0);
   });
 
   it("un appui long quitte la page CONFIG pour l'onglet", () => {

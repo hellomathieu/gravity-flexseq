@@ -267,6 +267,7 @@ FLEXSEQ_LABEL(LBL_MODE, "MODE:");
 FLEXSEQ_LABEL(LBL_OFFSET, "OFFSET:");
 FLEXSEQ_LABEL(LBL_SUBDIV_FIELD, "SUBDIV:");
 FLEXSEQ_LABEL(LBL_MOD, "MOD:");
+FLEXSEQ_LABEL(LBL_SWING, "SWING:");
 FLEXSEQ_LABEL(LBL_EDIT, "EDIT");
 FLEXSEQ_LABEL(LBL_CONFIG, "CONFIG");
 FLEXSEQ_LABEL(LBL_OFF, "OFF");
@@ -433,6 +434,13 @@ inline void configLine(const MainScreenModel& model, uint8_t index,
         subdivLabel(model.subdiv, value);
         return;
     }
+    if (index == 3) {
+        *out = LBL_SWING;
+        const uint8_t n = writeUnsigned(value, model.swing);
+        value[n] = '%';
+        value[n + 1] = '\0';
+        return;
+    }
     *out = LBL_MOD;
     modText(model, value);
 }
@@ -563,7 +571,7 @@ void drawLegacyChannel(Canvas& canvas, const Band& band, const MainScreenModel& 
         }
     }
 
-    for (uint8_t line = 0; line < 3; ++line) {
+    for (uint8_t line = 0; line < (model.configPage ? 4 : 3); ++line) {
         const uint8_t base = static_cast<uint8_t>(
             ms::LINE_0_BASELINE_Y + line * ms::LINE_SPACING_Y);
         const int16_t top =

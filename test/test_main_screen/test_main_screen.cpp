@@ -963,6 +963,35 @@ void test_the_config_page_carries_length_subdiv_and_mod() {
     TEST_ASSERT_NOT_NULL_MESSAGE(canvas.find("x4"), "la subdivision du canal");
 }
 
+void test_the_config_page_carries_swing_on_a_fourth_line() {
+    RecordingCanvas canvas;
+    MainScreenModel m = configTab();
+    m.swing = 33;
+    drawMainScreen(canvas, m);
+    const Call* swing = canvas.find("SWING:");
+    TEST_ASSERT_NOT_NULL_MESSAGE(swing, "ligne 4 : SWING");
+    TEST_ASSERT_EQUAL_UINT8_MESSAGE(41, swing->y, "ligne de base 41, onze pixels sous MOD");
+    TEST_ASSERT_NOT_NULL_MESSAGE(canvas.find("33%"), "la valeur en pour cent");
+}
+
+void test_a_swing_of_zero_reads_zero_percent() {
+    RecordingCanvas canvas;
+    drawMainScreen(canvas, configTab());
+    TEST_ASSERT_NOT_NULL(canvas.find("0%"));
+}
+
+void test_a_mode_tab_has_no_swing_line() {
+    RecordingCanvas canvas;
+    MainScreenModel m = legacyTab(flexseq::MODE_SEQ);
+    m.swing = 33;
+    drawMainScreen(canvas, m);
+    TEST_ASSERT_NULL(canvas.find("SWING:"));
+    for (uint8_t i = 0; i < canvas.callCount; ++i) {
+        const bool fourthLine = canvas.calls[i].y == 41 && canvas.calls[i].x >= ms::LINE_LABEL_X;
+        TEST_ASSERT_FALSE_MESSAGE(fourthLine, "un onglet de mode ne dessine que trois lignes");
+    }
+}
+
 void test_the_config_page_shows_none_of_the_three_lines_of_a_mode_tab() {
     RecordingCanvas canvas;
     drawMainScreen(canvas, configTab());
@@ -1149,6 +1178,9 @@ int main() {
     RUN_TEST(test_the_main_parameter_is_centred_on_its_box);
     RUN_TEST(test_the_config_page_shows_the_pattern_name_in_the_large_font);
     RUN_TEST(test_the_config_page_carries_length_subdiv_and_mod);
+    RUN_TEST(test_the_config_page_carries_swing_on_a_fourth_line);
+    RUN_TEST(test_a_swing_of_zero_reads_zero_percent);
+    RUN_TEST(test_a_mode_tab_has_no_swing_line);
     RUN_TEST(test_the_config_page_shows_none_of_the_three_lines_of_a_mode_tab);
     RUN_TEST(test_the_mod_line_names_the_routing_of_both_inputs);
     RUN_TEST(test_a_single_routing_shows_a_dash_for_the_free_input);

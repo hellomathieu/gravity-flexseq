@@ -1346,6 +1346,54 @@ void test_a_v4_round_trip_never_restores_a_hysteresis_zone() {
     TEST_ASSERT_EQUAL_UINT8(16, loaded.engine.getEffectiveLength(0));
 }
 
+void test_the_swing_travels_in_the_six_free_bits_of_the_mode_byte() {
+    eeprom.reset();
+    RigV4 saved;
+    saved.engine.setChannelMode(0, flexseq::MODE_SEQ);
+    saved.engine.setSwing(0, 33);
+    saved.engine.setChannelMode(1, flexseq::MODE_RANDOM);
+    saved.scheduler.markDirty(0);
+    finishWriteV4(saved, eeprom, persist::QUIET_MS);
+    TEST_ASSERT_EQUAL_UINT8_MESSAGE(134, eeprom.cell[757],
+        "canal 1, octet 4 : mode SEQ (2) plus 33 decale de deux bits");
+    TEST_ASSERT_EQUAL_UINT8_MESSAGE(1, eeprom.cell[757 + 9],
+        "un canal sans swing garde l octet d avant le swing");
+
+    RigV4 loaded;
+    TEST_ASSERT_TRUE(loaded.scheduler.load(eeprom, loaded.image));
+    TEST_ASSERT_EQUAL_UINT8(flexseq::MODE_SEQ, loaded.engine.getChannelMode(0));
+    TEST_ASSERT_EQUAL_UINT8(33, loaded.engine.getSwing(0));
+    TEST_ASSERT_EQUAL_UINT8(flexseq::MODE_RANDOM, loaded.engine.getChannelMode(1));
+    TEST_ASSERT_EQUAL_UINT8(0, loaded.engine.getSwing(1));
+}
+
+void test_a_stored_swing_above_forty_nine_is_refused_with_its_mode() {
+    eeprom.reset();
+    RigV4 saved;
+    saved.engine.setChannelMode(1, flexseq::MODE_SEQ);
+    saved.engine.setSwing(1, 12);
+    saved.scheduler.markDirty(0);
+    finishWriteV4(saved, eeprom, persist::QUIET_MS);
+    eeprom.cell[757] = static_cast<uint8_t>((50u << 2) | 2u);
+
+    RigV4 loaded;
+    loaded.scheduler.load(eeprom, loaded.image);
+    TEST_ASSERT_EQUAL_UINT8_MESSAGE(0, loaded.engine.getSwing(0), "un swing de 50 est refuse");
+    TEST_ASSERT_EQUAL_UINT8_MESSAGE(flexseq::DEFAULT_CHANNEL_MODE, loaded.engine.getChannelMode(0),
+        "l octet entier est refuse");
+    TEST_ASSERT_EQUAL_UINT8_MESSAGE(12, loaded.engine.getSwing(1), "le canal suivant se charge");
+    TEST_ASSERT_EQUAL_UINT8(flexseq::MODE_SEQ, loaded.engine.getChannelMode(1));
+}
+
+void test_a_factory_reset_clears_the_swing() {
+    RigV4 r;
+    r.engine.setChannelMode(2, flexseq::MODE_SEQ);
+    r.engine.setSwing(2, 40);
+    r.image.resetToDefaults();
+    TEST_ASSERT_EQUAL_UINT8(0, r.engine.getSwing(2));
+    TEST_ASSERT_EQUAL_UINT8(flexseq::DEFAULT_CHANNEL_MODE, r.engine.getChannelMode(2));
+}
+
 int main() {
     UNITY_BEGIN();
 
@@ -1418,5 +1466,8 @@ int main() {
     RUN_TEST(test_a_v4_power_cut_in_the_middle_of_a_write_is_caught_by_the_version_byte);
     RUN_TEST(test_an_image_without_a_bank_reads_zero_and_applies_nothing);
     RUN_TEST(test_a_v4_round_trip_never_restores_a_hysteresis_zone);
+    RUN_TEST(test_the_swing_travels_in_the_six_free_bits_of_the_mode_byte);
+    RUN_TEST(test_a_stored_swing_above_forty_nine_is_refused_with_its_mode);
+    RUN_TEST(test_a_factory_reset_clears_the_swing);
     return UNITY_END();
 }

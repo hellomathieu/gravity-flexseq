@@ -1304,12 +1304,13 @@ void test_the_published_field_indices_agree_with_fieldAt() {
         r.ui.fieldAt(UiController::SEQ_FIELD_INDEX_CONFIG), "CONFIG");
 }
 
-void test_the_config_page_carries_length_subdiv_and_mod() {
+void test_the_config_page_carries_length_subdiv_mod_and_swing() {
     ModeRig r(flexseq::MODE_SEQ);
     r.gotoField(UiController::FIELD_CONFIG);
     r.ui.handle(UiController::EVENT_PRESS);
     TEST_ASSERT_TRUE_MESSAGE(r.ui.isOnConfigPage(), "un appui court ouvre la page");
-    TEST_ASSERT_EQUAL_UINT8_MESSAGE(3, r.ui.fieldCount(), "trois champs");
+    TEST_ASSERT_EQUAL_UINT8_MESSAGE(4, r.ui.fieldCount(), "quatre champs");
+    TEST_ASSERT_EQUAL_MESSAGE(UiController::FIELD_SWING, r.ui.fieldAt(3), "ligne 4");
     TEST_ASSERT_EQUAL_UINT8_MESSAGE(0, UiController::CONFIG_FIELD_INDEX_LENGTH, "LENGTH vaut 0");
     TEST_ASSERT_EQUAL_UINT8_MESSAGE(1, UiController::CONFIG_FIELD_INDEX_SUBDIV, "SUBDIV vaut 1");
     TEST_ASSERT_EQUAL_UINT8_MESSAGE(2, UiController::CONFIG_FIELD_INDEX_MOD, "MOD vaut 2");
@@ -1321,6 +1322,36 @@ void test_the_config_page_carries_length_subdiv_and_mod() {
         r.ui.fieldAt(UiController::CONFIG_FIELD_INDEX_MOD), "ligne 3");
     TEST_ASSERT_EQUAL_MESSAGE(UiController::FIELD_LENGTH, r.ui.field(),
         "le curseur se pose sur LENGTH en entrant");
+}
+
+void test_a_rotation_of_swing_moves_by_one_percent_and_stops_at_both_ends() {
+    ModeRig r(flexseq::MODE_SEQ);
+    r.gotoField(UiController::FIELD_CONFIG);
+    r.ui.handle(UiController::EVENT_PRESS);
+    r.gotoField(UiController::FIELD_SWING);
+    TEST_ASSERT_EQUAL_MESSAGE(UiController::FIELD_SWING, r.ui.field(), "sur SWING");
+    r.ui.handle(UiController::EVENT_PRESS);
+    r.ui.handle(UiController::EVENT_ROTATE, -1);
+    TEST_ASSERT_EQUAL_UINT8_MESSAGE(0, r.engine.getSwing(0), "la liste s arrete a 0");
+    r.ui.handle(UiController::EVENT_ROTATE, 1);
+    TEST_ASSERT_EQUAL_UINT8_MESSAGE(1, r.engine.getSwing(0), "un cran vaut un pour cent");
+    r.ui.handle(UiController::EVENT_ROTATE, 3);
+    TEST_ASSERT_EQUAL_UINT8_MESSAGE(2, r.engine.getSwing(0), "l acceleration est annulee");
+    for (uint8_t i = 0; i < 60; ++i) {
+        r.ui.handle(UiController::EVENT_ROTATE, 1);
+    }
+    TEST_ASSERT_EQUAL_UINT8_MESSAGE(49, r.engine.getSwing(0), "et a 49");
+    TEST_ASSERT_EQUAL_UINT8(flexseq::MODE_SEQ, r.engine.getChannelMode(0));
+}
+
+void test_the_swing_field_belongs_to_the_channel_of_the_tab() {
+    ModeRig r(flexseq::MODE_SEQ);
+    r.gotoField(UiController::FIELD_CONFIG);
+    r.ui.handle(UiController::EVENT_PRESS);
+    r.gotoField(UiController::FIELD_SWING);
+    r.ui.handle(UiController::EVENT_SHIFT_ROTATE, 1);
+    TEST_ASSERT_EQUAL_UINT8_MESSAGE(1, r.engine.getSwing(0), "SHIFT plus un cran, sans ouvrir");
+    TEST_ASSERT_EQUAL_UINT8_MESSAGE(0, r.engine.getSwing(1), "le canal voisin ne bouge pas");
 }
 
 void test_a_rotation_of_mod_sets_both_destinations_and_clamps() {
@@ -1866,7 +1897,9 @@ int main(int, char**) {
     RUN_TEST(test_a_random_tab_puts_the_subdivision_on_the_second_line);
     RUN_TEST(test_a_seq_tab_takes_the_three_lines_of_the_original);
     RUN_TEST(test_the_published_field_indices_agree_with_fieldAt);
-    RUN_TEST(test_the_config_page_carries_length_subdiv_and_mod);
+    RUN_TEST(test_the_config_page_carries_length_subdiv_mod_and_swing);
+    RUN_TEST(test_a_rotation_of_swing_moves_by_one_percent_and_stops_at_both_ends);
+    RUN_TEST(test_the_swing_field_belongs_to_the_channel_of_the_tab);
     RUN_TEST(test_a_rotation_of_mod_sets_both_destinations_and_clamps);
     RUN_TEST(test_a_single_value_of_mod_frees_the_second_input);
     RUN_TEST(test_a_clock_channel_does_not_edit_its_routing);

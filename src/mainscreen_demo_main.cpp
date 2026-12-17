@@ -95,6 +95,7 @@ void setup() {
     engine.setChannelMode(DEMO_CHANNEL, flexseq::MODE_SEQ);
     engine.setCvDestination(DEMO_CHANNEL, flexseq::CV_SOURCE_1, flexseq::CV_DEST_PATTERN);
     engine.setCvDestination(DEMO_CHANNEL, flexseq::CV_SOURCE_2, flexseq::CV_DEST_LENGTH);
+    engine.setSwing(DEMO_CHANNEL, 33);
 #endif
 #if defined(FLEXSEQ_DEMO_CLOCK_SOURCE)
     ui.setClockSource(FLEXSEQ_DEMO_CLOCK_SOURCE);

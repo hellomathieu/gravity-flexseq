@@ -4,6 +4,7 @@ import {
   ChannelMode,
   SequencerEngine,
   subOnsetTick,
+  MAX_SWING,
 } from "../src/domain/SequencerEngine.js";
 import { TriggerSequencer } from "../src/domain/TriggerSequencer.js";
 import { Transport } from "../src/domain/Transport.js";
@@ -513,5 +514,97 @@ describe("Le ratchet contretemps seul", () => {
     expect(ratchetSkipsStepOnset(8)).toBe(true);
     expect(ratchetSkipsStepOnset(2)).toBe(false);
     expect(ratchetSkipsStepOnset(0)).toBe(false);
+  });
+});
+
+describe("Le swing", () => {
+  function swingRig(subdiv: number, swing: number) {
+    const engine = new SequencerEngine();
+    engine.setPatternBank(new PatternBank());
+    const seq = new TriggerSequencer(engine);
+    engine.setChannelMode(0, ChannelMode.SEQ);
+    const pattern = engine.patternForChannel(0)!;
+    for (let i = 0; i < 4; ++i) pattern.writeStep(i, true);
+    engine.setBaseLength(0, 4);
+    engine.setSubdiv(0, subdiv);
+    engine.setSwing(0, swing);
+    engine.refreshTiming();
+    return { engine, seq, pattern };
+  }
+
+  function onsetTicks(r: { engine: SequencerEngine; seq: TriggerSequencer }, ticks: number): number[] {
+    r.engine.reset();
+    r.engine.start();
+    const out: number[] = [];
+    for (let t = 1; t <= ticks; ++t) {
+      r.engine.advance(1);
+      r.seq.update();
+      for (let n = 0; n < r.seq.triggerCount(0); ++n) out.push(t);
+    }
+    return out;
+  }
+
+  it("vaut 0 par defaut et s arrete a 49", () => {
+    const engine = new SequencerEngine();
+    expect(MAX_SWING).toBe(49);
+    expect(engine.getSwing(0)).toBe(0);
+    engine.setSwing(0, 33);
+    expect(engine.getSwing(0)).toBe(33);
+    expect(engine.getSwing(1), "le swing appartient au canal").toBe(0);
+    engine.setSwing(0, 60);
+    expect(engine.getSwing(0)).toBe(49);
+    expect(engine.getSwing(6)).toBe(0);
+  });
+
+  it("retarde les pas impairs de son pourcentage", () => {
+    expect(onsetTicks(swingRig(1, 25), 4 * 96 - 1)).toEqual([1, 120, 192, 312]);
+  });
+
+  it("34 % donne le tiers exact a la double croche", () => {
+    expect(onsetTicks(swingRig(-4, 34), 4 * 24 - 1)).toEqual([1, 32, 48, 80]);
+  });
+
+  it("donne le meme nombre de ticks que le C++", () => {
+    expect(onsetTicks(swingRig(2, 38), 2 * 192 - 1)[1], "a /2, 38 % donne 73 ticks").toBe(192 + 73);
+    expect(onsetTicks(swingRig(1, 49), 2 * 96 - 1)[1], "a x1, 49 % donne 47 ticks").toBe(96 + 47);
+  });
+
+  it("garde la duree du pas et un seul trigger", () => {
+    const r = swingRig(1, 40);
+    r.engine.reset();
+    r.engine.start();
+    r.engine.advance(96);
+    expect(r.engine.currentStepTicks(0)).toBe(96);
+    expect(r.engine.currentStepTriggers(0)).toBe(1);
+  });
+
+  it("laisse un pas qui porte un type de pas", () => {
+    const r = swingRig(1, 25);
+    r.pattern.setRatchet(1, RATCHET_2);
+    expect(onsetTicks(r, 2 * 96 - 1)).toEqual([1, 96, 144]);
+  });
+
+  it("est ignore hors SEQ et survit a un changement de mode", () => {
+    const r = swingRig(1, 25);
+    r.engine.setChannelMode(0, ChannelMode.CLOCK);
+    expect(r.engine.getChannelMode(0)).toBe(ChannelMode.CLOCK);
+    expect(r.engine.getSwing(0)).toBe(25);
+    expect(onsetTicks(r, 2 * 96)[1]).toBe(96);
+    r.engine.setChannelMode(0, ChannelMode.RANDOM);
+    expect(onsetTicks(r, 2 * 96), "un canal aleatoire ne swingue pas").toEqual([1, 96, 192]);
+    r.engine.setChannelMode(0, ChannelMode.SEQ);
+    expect(r.engine.getSwing(0)).toBe(25);
+    r.engine.setSwing(0, 49);
+    expect(r.engine.getChannelMode(0)).toBe(ChannelMode.SEQ);
+  });
+
+  it("un pas impair inactif reste muet", () => {
+    const r = swingRig(1, 25);
+    r.pattern.writeStep(1, false);
+    expect(onsetTicks(r, 3 * 96 - 1)).toEqual([1, 192]);
+  });
+
+  it("ne perd aucun trigger a la cadence la plus rapide", () => {
+    expect(onsetTicks(swingRig(-24, 10), 4 * 4 - 1)).toEqual([1, 4, 8, 12]);
   });
 });

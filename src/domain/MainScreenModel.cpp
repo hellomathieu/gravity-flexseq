@@ -31,6 +31,7 @@ MainScreenModel mainScreenModelOf(const UiController& ui, const SequencerEngine&
         : static_cast<uint8_t>(DEFAULT_CHANNEL_MODE);
     model.offset = onChannel ? engine.getOffset(ch) : 0;
     model.skipChance = onChannel ? engine.getSkipChance(ch) : 0;
+    model.swing = onChannel ? engine.getSwing(ch) : 0;
     model.stepTicks = onChannel ? engine.currentStepTicks(ch) : 0;
     switch (ui.mainField()) {
         case UiController::FIELD_TEMPO:       model.mainParameter = MAIN_TEMPO; break;

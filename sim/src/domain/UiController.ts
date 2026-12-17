@@ -14,6 +14,7 @@ import {
   ChannelMode,
   MAX_LENGTH,
   MAX_SKIP_CHANCE_SETTING,
+  MAX_SWING,
   MIN_LENGTH,
   type SequencerEngine,
 } from "./SequencerEngine.js";
@@ -67,6 +68,7 @@ export enum UiField {
   RotateScreen,
   ReverseEncoder,
   FactoryReset,
+  Swing,
 }
 
 export enum SettingsAction {
@@ -87,7 +89,7 @@ export const CLOCK_TAB_FIELDS_EXT = 2;
 export const CLOCK_TAB_FIELDS_MIDI = 1;
 export const CHANNEL_TAB_FIELDS = 3;
 export const SEQ_CHANNEL_TAB_FIELDS = 4;
-export const CONFIG_PAGE_FIELDS = 3;
+export const CONFIG_PAGE_FIELDS = 4;
 export const SETTINGS_TAB_FIELDS = 4;
 
 // PRD 5.0 amendement 1quater : la grande valeur reprend la PREMIERE position,
@@ -302,8 +304,10 @@ export class UiController {
           return UiField.Length;
         case CONFIG_FIELD_INDEX_SUBDIV:
           return UiField.Subdiv;
-        default:
+        case CONFIG_FIELD_INDEX_MOD:
           return UiField.Mod;
+        default:
+          return UiField.Swing;
       }
     }
     if (this.isLegacyModeTab) {
@@ -620,6 +624,11 @@ export class UiController {
         if (channel < 0) break;
         const candidate = this.engine.getOffset(channel) + delta;
         this.engine.setOffset(channel, candidate < 0 ? 0 : candidate);
+        break;
+      }
+      case UiField.Swing: {
+        if (channel < 0) break;
+        this.engine.setSwing(channel, clampIndex(this.engine.getSwing(channel), delta, MAX_SWING + 1));
         break;
       }
       case UiField.SkipChance: {

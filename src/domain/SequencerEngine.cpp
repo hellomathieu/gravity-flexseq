@@ -53,7 +53,7 @@ void SequencerEngine::refreshStepTiming(uint8_t channel, bool resetSubOnset) {
     ChannelState& c = channels_[channel];
 
     uint8_t code = RATCHET_NONE;
-    if (c.mode == MODE_SEQ) {
+    if ((c.mode & 3u) == MODE_SEQ) {
         const Pattern* pattern = patternForChannel(channel);
         if (pattern != nullptr) {
             code = pattern->getRatchet(static_cast<uint8_t>(currentReadStep(channel)));
@@ -68,9 +68,17 @@ void SequencerEngine::refreshStepTiming(uint8_t channel, bool resetSubOnset) {
         triggers = 1;
     }
 
-    c.triggers = triggers;
     const uint8_t channelBit = static_cast<uint8_t>(1u << channel);
-    if (ratchetSkipsStepOnset(code) && (triggers > 1 || ratchetIsPause(code))) {
+    const bool swung = (c.mode & 3u) == MODE_SEQ && code == RATCHET_NONE && (c.localStep & 1u) != 0
+        && c.mode > 3u;
+    if (swung) {
+        triggers = 2;
+        swung_ = static_cast<uint8_t>(swung_ | channelBit);
+    } else {
+        swung_ = static_cast<uint8_t>(swung_ & ~channelBit);
+    }
+    c.triggers = triggers;
+    if (swung || (ratchetSkipsStepOnset(code) && (triggers > 1 || ratchetIsPause(code)))) {
         offbeat_ = static_cast<uint8_t>(offbeat_ | channelBit);
     } else {
         offbeat_ = static_cast<uint8_t>(offbeat_ & ~channelBit);
@@ -165,14 +173,16 @@ void SequencerEngine::advance(uint16_t ticks) {
         c.acc = static_cast<uint16_t>(c.acc + ticks);
 
         while (true) {
-            if (c.mode == MODE_CLOCK) {
+            if ((c.mode & 3u) == MODE_CLOCK) {
                 if (c.subOnset == 0 && c.offset > 0 && c.acc >= c.offset) {
                     c.subOnset = 1;
                     ++onsets_[ch];
                     continue;
                 }
             } else if (c.subOnset + 1 < c.triggers) {
-                const uint16_t nextAt = subOnsetTick(
+                const uint16_t nextAt = (swung_ & channelBit) != 0
+                    ? swingTick(c)
+                    : subOnsetTick(
                     c.stepTicks, c.triggers, static_cast<uint8_t>(c.subOnset + 1));
                 if (c.acc >= nextAt) {
                     ++c.subOnset;
@@ -359,7 +369,7 @@ void SequencerEngine::applyCvResetEvents(uint8_t sourceMask) {
     }
     for (uint8_t ch = 0; ch < CHANNEL_COUNT; ++ch) {
         ChannelState& c = channels_[ch];
-        if (c.mode != MODE_SEQ && c.mode != MODE_CLOCK) {
+        if ((c.mode & 3u) != MODE_SEQ && (c.mode & 3u) != MODE_CLOCK) {
             continue;
         }
         bool routed = false;
@@ -381,7 +391,7 @@ void SequencerEngine::applyCvResetEvents(uint8_t sourceMask) {
 
 void SequencerEngine::applyCvAtStepBoundary(uint8_t channel) {
     ChannelState& c = channels_[channel];
-    if (c.mode != MODE_SEQ) {
+    if ((c.mode & 3u) != MODE_SEQ) {
         refreshEffectiveLength(channel);
         return;
     }
@@ -488,7 +498,7 @@ ChannelMode SequencerEngine::getChannelMode(uint8_t channel) const {
     if (!validChannel(channel)) {
         return DEFAULT_CHANNEL_MODE;
     }
-    return static_cast<ChannelMode>(channels_[channel].mode);
+    return static_cast<ChannelMode>(channels_[channel].mode & 3u);
 }
 
 bool SequencerEngine::setChannelMode(uint8_t channel, ChannelMode mode) {
@@ -496,10 +506,10 @@ bool SequencerEngine::setChannelMode(uint8_t channel, ChannelMode mode) {
         return false;
     }
     ChannelState& c = channels_[channel];
-    if (c.mode == static_cast<uint8_t>(mode)) {
+    if ((c.mode & 3u) == static_cast<uint8_t>(mode)) {
         return true;
     }
-    c.mode = static_cast<uint8_t>(mode);
+    c.mode = static_cast<uint8_t>((c.mode & 0xFCu) | static_cast<uint8_t>(mode));
     for (uint8_t source = 0; source < CV_SOURCE_COUNT; ++source) {
         c.cvZone[source] = 0;
     }
@@ -526,6 +536,27 @@ bool SequencerEngine::setOffset(uint8_t channel, uint16_t offset) {
     c.offset = offset > MAX_OFFSET ? MAX_OFFSET : static_cast<uint8_t>(offset);
     clampOffset(channel);
     return true;
+}
+
+uint16_t SequencerEngine::swingTick(const ChannelState& c) {
+    return static_cast<uint16_t>((static_cast<uint32_t>(c.ticksPerStep) * (c.mode >> 2) * 656u) >> 16);
+}
+
+uint8_t SequencerEngine::getSwing(uint8_t channel) const {
+    return validChannel(channel) ? static_cast<uint8_t>(channels_[channel].mode >> 2) : 0;
+}
+
+void SequencerEngine::setSwing(uint8_t channel, uint8_t percent) {
+    if (validChannel(channel)) {
+        const uint8_t kept = percent > MAX_SWING ? MAX_SWING : percent;
+        channels_[channel].mode = static_cast<uint8_t>((channels_[channel].mode & 3u) | (kept << 2));
+    }
+}
+
+void SequencerEngine::setModeByte(uint8_t channel, uint8_t value) {
+    if ((value & 3u) < CHANNEL_MODE_COUNT && (value >> 2) <= MAX_SWING) {
+        channels_[channel].mode = value;
+    }
 }
 
 uint8_t SequencerEngine::getSkipChance(uint8_t channel) const {
@@ -580,7 +611,7 @@ uint8_t SequencerEngine::currentStepTriggers(uint8_t channel) const {
 
 bool SequencerEngine::stepEntryHasOnset(uint8_t channel) const {
     const ChannelState& c = channels_[channel];
-    if (c.mode == MODE_CLOCK) {
+    if ((c.mode & 3u) == MODE_CLOCK) {
         return c.offset == 0;
     }
     return ((offbeat_ >> channel) & 1u) == 0;

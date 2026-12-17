@@ -51,6 +51,7 @@ function mainModel(over: Partial<MainScreenModel>): MainScreenModel {
     mode: ChannelMode.CLOCK,
     offset: 0,
     skipChance: 3,
+    swing: 0,
     stepTicks: 24,
     mainParameter: MainParameter.Subdiv,
     cv1Target: 0,
@@ -152,6 +153,7 @@ const SHOTS: Shot[] = [
       mode: ChannelMode.RANDOM,
       mainParameter: MainParameter.SkipChance,
       skipChance: 3,
+      swing: 0,
     }),
   ),
   fromMain(

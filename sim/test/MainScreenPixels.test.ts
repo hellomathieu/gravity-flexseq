@@ -66,6 +66,7 @@ const PANEL_MODEL: MainScreenModel = {
   mode: ChannelMode.CLOCK,
   offset: 0,
   skipChance: 0,
+  swing: 0,
   stepTicks: 24,
   mainParameter: MainParameter.Subdiv,
   cv1Target: 0,
@@ -375,12 +376,12 @@ const CONFIG_PANEL_ROWS: ReadonlyArray<readonly [number, number]> = [
   [3, 19], [4, 13], [5, 36], [6, 34], [7, 42], [8, 15], [9, 12], [10, 12],
   [11, 9], [12, 9], [13, 10], [14, 31], [15, 30], [16, 37], [17, 28],
   [18, 29], [19, 11], [20, 10], [21, 9], [22, 9], [23, 9], [24, 29],
-  [25, 40], [26, 38], [27, 40], [28, 15], [29, 18], [30, 19], [36, 20],
-  [37, 12], [38, 19], [39, 11], [40, 13], [52, 120], [56, 12], [57, 12],
+  [25, 40], [26, 38], [27, 40], [28, 15], [29, 18], [30, 19], [36, 39],
+  [37, 27], [38, 36], [39, 27], [40, 32], [52, 120], [56, 12], [57, 12],
   [58, 26], [59, 30], [60, 30], [61, 28], [62, 25], [63, 12],
 ];
 
-const CONFIG_PANEL_INK = 983;
+const CONFIG_PANEL_INK = 1069;
 
 describe("la page CONFIG PATTERN, confrontee au PANNEAU", () => {
   const config: MainScreenModel = {
@@ -390,7 +391,18 @@ describe("la page CONFIG PATTERN, confrontee au PANNEAU", () => {
     configPage: true,
     cv1Target: CvDestination.PATTERN,
     cv2Target: CvDestination.LENGTH,
+    swing: 33,
   };
+
+  it("la ligne 4 porte SWING et sa valeur en pour cent", () => {
+    expect(legacyLine(config, 3)).toEqual(["SWING:", "33%"]);
+    expect(legacyLine({ ...config, swing: 0 }, 3)).toEqual(["SWING:", "0%"]);
+  });
+
+  it("un onglet de mode ne porte pas la ligne SWING", () => {
+    const tab = { ...config, configPage: false };
+    expect(renderMainScreen(tab).count).toBeLessThan(renderMainScreen(config).count);
+  });
 
   it("rend exactement l encre que le panneau recoit", () => {
     expect(renderMainScreen(config).count).toBe(CONFIG_PANEL_INK);

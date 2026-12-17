@@ -32,6 +32,7 @@ struct MainScreenModel {
     uint8_t mode;
     uint8_t offset;
     uint8_t skipChance;
+    uint8_t swing;
     uint16_t stepTicks;
     uint8_t mainParameter;
 

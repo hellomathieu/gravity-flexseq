@@ -29,7 +29,7 @@ uint8_t channelRecordByte(const SequencerEngine& engine, uint8_t channel, uint8_
             return bar < 0 ? 0 : static_cast<uint8_t>(bar);
         }
         case 4:
-            return static_cast<uint8_t>(engine.getChannelMode(channel));
+            return engine.modeByte(channel);
         case 5:
             return static_cast<uint8_t>(engine.getOffset(channel) & 0xFF);
         case 6:
@@ -50,7 +50,7 @@ void applyChannelRecordByte(SequencerEngine& engine, uint8_t channel, uint8_t of
         case 1: engine.setBaseLengthFromStorage(channel, value); break;
         case 2: engine.setSubdiv(channel, subdivAtIndex(value)); break;
         case 3: engine.setBarLength(channel, value); break;
-        case 4: engine.setChannelMode(channel, static_cast<ChannelMode>(value)); break;
+        case 4: engine.setModeByte(channel, value); break;
         case 5: engine.setOffset(channel, value); break;
         case 6: engine.setSkipChance(channel, value); break;
         case 7:
@@ -379,7 +379,7 @@ void PersistentImageV4::resetToDefaults() {
         engine_.setBaseLength(channel, SequencerEngine::DEFAULT_LENGTH);
         engine_.setSubdiv(channel, DEFAULT_SUBDIV);
         engine_.setBarLength(channel, SequencerEngine::DEFAULT_BAR_LENGTH);
-        engine_.setChannelMode(channel, DEFAULT_CHANNEL_MODE);
+        engine_.setModeByte(channel, static_cast<uint8_t>(DEFAULT_CHANNEL_MODE));
         engine_.setOffset(channel, 0);
         engine_.setSkipChance(channel, 0);
         engine_.setCvDestination(channel, CV_SOURCE_1, CV_DEST_NONE);

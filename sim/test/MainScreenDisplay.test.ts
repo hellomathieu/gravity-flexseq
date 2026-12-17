@@ -66,6 +66,7 @@ function channelTab(tab = 1): MainScreenModel {
     mode: ChannelMode.SEQ,
     offset: 0,
     skipChance: 0,
+    swing: 0,
     stepTicks: 96,
     mainParameter: MainParameter.Pattern,
     cv1Target: 0,
