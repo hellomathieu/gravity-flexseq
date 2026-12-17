@@ -618,6 +618,8 @@ Measured cost: Flash **+392 B** (29984 to 30376), RAM **+2 B** (1568 to 1570). T
 
 Proofs: the panel of `env:mainscreen` built with `-DFLEXSEQ_DEMO_MOD=1`, whose demo holds a swing of 33 %, reads **1069** pixels, equal to the mirror row by row.
 
+✅ **The owner read the swing on the module on 2026-12-17**, rack powered: the four lines of the `CONFIG` page, the field from `0%` to `49%` with its two stops, the straight pattern at `0%`, the triplet swing at `34%`, a step with a ratchet that is not delayed, a second channel on the same pattern that stays straight, and the value kept after a power cut. The triplet swing was read against a channel in `CLOCK` at `x3`: at `34%` and `x2`, every hit of the swung channel falls on a hit of the clock.
+
 ## 7. Temporal model — `masterPhase`
 > **Validated decisions**, and they were "to validate":
 - **Unit:** a monotonic counter of **ticks at 96 PPQN**, the internal resolution of libGravity, and the historical SUBDIV values are exact there. The 1/16 is **not** frozen: each channel divides by its own `ticksPerStep`.
